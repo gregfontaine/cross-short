@@ -28,25 +28,14 @@ public static class TextInjector
         Send(inputs);
         inputs.Clear();
 
-        // Small pause so slower apps (browsers, Electron) process the backspaces
-        // before the replacement text arrives.
-        Thread.Sleep(50);
+        // Give slower apps (WinUI Notepad, Electron) time to process the
+        // backspaces before the replacement arrives.
+        Thread.Sleep(100);
 
-        text = text.Replace("\r\n", "\n");
-        if (text.Contains('\n'))
-        {
-            // Sending '\n' as Enter presses submits the message in chat apps;
-            // pasting inserts true line breaks everywhere instead.
-            PasteViaClipboard(text.Replace("\n", "\r\n"));
-            return;
-        }
-
-        foreach (char c in text)
-        {
-            inputs.Add(UnicodeDown(c));
-            inputs.Add(UnicodeUp(c));
-        }
-        Send(inputs);
+        // Always paste rather than type the replacement: rapid synthetic
+        // keystrokes get dropped/repeated by slow input pipelines (e.g. the
+        // Windows 11 Notepad), and Enter presses would submit in chat apps.
+        PasteViaClipboard(text.Replace("\r\n", "\n").Replace("\n", "\r\n"));
     }
 
     private static void PasteViaClipboard(string text)
@@ -84,8 +73,6 @@ public static class TextInjector
 
     private static INPUT KeyDown(ushort vk) => Key(vk, 0, 0);
     private static INPUT KeyUp(ushort vk) => Key(vk, 0, KEYEVENTF_KEYUP);
-    private static INPUT UnicodeDown(char c) => Key(0, c, KEYEVENTF_UNICODE);
-    private static INPUT UnicodeUp(char c) => Key(0, c, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP);
 
     private static INPUT Key(ushort vk, ushort scan, uint flags) => new()
     {
