@@ -11,6 +11,8 @@ public static class TextInjector
 {
     private const int VK_BACK = 0x08;
     private const int VK_RETURN = 0x0D;
+    private const int VK_CONTROL = 0x11;
+    private const int VK_V = 0x56;
     private const uint KEYEVENTF_KEYUP = 0x0002;
     private const uint KEYEVENTF_UNICODE = 0x0004;
     private const int INPUT_KEYBOARD = 1;
@@ -30,20 +32,48 @@ public static class TextInjector
         // before the replacement text arrives.
         Thread.Sleep(50);
 
-        foreach (char c in text.Replace("\r\n", "\n"))
+        text = text.Replace("\r\n", "\n");
+        if (text.Contains('\n'))
         {
-            if (c == '\n')
-            {
-                inputs.Add(KeyDown(VK_RETURN));
-                inputs.Add(KeyUp(VK_RETURN));
-            }
-            else
-            {
-                inputs.Add(UnicodeDown(c));
-                inputs.Add(UnicodeUp(c));
-            }
+            // Sending '\n' as Enter presses submits the message in chat apps;
+            // pasting inserts true line breaks everywhere instead.
+            PasteViaClipboard(text.Replace("\n", "\r\n"));
+            return;
+        }
+
+        foreach (char c in text)
+        {
+            inputs.Add(UnicodeDown(c));
+            inputs.Add(UnicodeUp(c));
         }
         Send(inputs);
+    }
+
+    private static void PasteViaClipboard(string text)
+    {
+        var t = new Thread(() =>
+        {
+            string? saved = null;
+            try { if (Clipboard.ContainsText()) saved = Clipboard.GetText(); }
+            catch { }
+
+            Clipboard.SetText(text);
+
+            var inputs = new List<INPUT> { KeyDown(VK_CONTROL), KeyDown(VK_V), KeyUp(VK_V), KeyUp(VK_CONTROL) };
+            Send(inputs);
+
+            // Give the target app time to read the clipboard before restoring it.
+            Thread.Sleep(400);
+            try
+            {
+                if (saved != null) Clipboard.SetText(saved);
+                else Clipboard.Clear();
+            }
+            catch { }
+        });
+        t.SetApartmentState(ApartmentState.STA); // Clipboard requires STA
+        t.Start();
+        t.Join(3000);
     }
 
     private static void Send(List<INPUT> inputs)
