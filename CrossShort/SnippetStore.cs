@@ -52,7 +52,7 @@ public sealed class SnippetStore : IDisposable
                 _snippets = new Dictionary<string, string>();
                 return;
             }
-            var json = File.ReadAllText(FilePath);
+            var json = EscapeRawNewlinesInStrings(File.ReadAllText(FilePath));
             var parsed = JsonSerializer.Deserialize<Dictionary<string, string>>(json);
             _snippets = parsed ?? new Dictionary<string, string>();
         }
@@ -60,6 +60,35 @@ public sealed class SnippetStore : IDisposable
         {
             // Bad JSON mid-edit: keep the previous snippet set.
         }
+    }
+
+    /// <summary>
+    /// Strict JSON forbids raw line breaks inside strings, but they are much
+    /// nicer to type for multi-line snippets — so escape them before parsing.
+    /// </summary>
+    private static string EscapeRawNewlinesInStrings(string raw)
+    {
+        var sb = new System.Text.StringBuilder(raw.Length + 16);
+        bool inString = false, escaped = false;
+        foreach (char c in raw)
+        {
+            if (inString)
+            {
+                if (escaped) { escaped = false; sb.Append(c); continue; }
+                switch (c)
+                {
+                    case '\\': escaped = true; sb.Append(c); continue;
+                    case '"': inString = false; sb.Append(c); continue;
+                    case '\r': continue; // swallow; the \n that follows handles it
+                    case '\n': sb.Append("\\n"); continue;
+                    case '\t': sb.Append("\\t"); continue;
+                    default: sb.Append(c); continue;
+                }
+            }
+            if (c == '"') inString = true;
+            sb.Append(c);
+        }
+        return sb.ToString();
     }
 
     public void Dispose()
