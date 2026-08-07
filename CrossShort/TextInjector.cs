@@ -50,41 +50,27 @@ public static class TextInjector
 
     private static void PasteViaClipboard(string text)
     {
-        // Signals once Ctrl+V has been sent, so the caller can return (and
-        // accept the next expansion) while the delayed clipboard restore
-        // continues in the background.
-        var pasteSent = new ManualResetEventSlim(false); // not disposed: the thread may Set() after we return
+        // The snippet deliberately stays in the clipboard afterwards: restoring
+        // the previous clipboard content races with the target app reading it
+        // (there is no reliable "app has pasted" signal), which made slow apps
+        // paste stale content.
         var t = new Thread(() =>
         {
-            string? saved = null;
-            try { if (Clipboard.ContainsText()) saved = Clipboard.GetText(); }
-            catch { }
-
-            Clipboard.SetText(text);
-
-            var inputs = new List<INPUT> { KeyDown(VK_CONTROL), KeyDown(VK_V), KeyUp(VK_V), KeyUp(VK_CONTROL) };
-            Send(inputs);
-            pasteSent.Set();
-
-            // Give even slow apps ample time to read the clipboard before
-            // restoring it — restoring too early makes them paste the OLD
-            // clipboard content instead.
-            Thread.Sleep(1500);
             try
             {
-                // Only restore if the clipboard still holds our pasted text;
-                // if the user copied something in the meantime, leave it alone.
-                if (Clipboard.ContainsText() && Clipboard.GetText() == text)
-                {
-                    if (saved != null) Clipboard.SetText(saved);
-                    else Clipboard.Clear();
-                }
+                Clipboard.SetText(text);
+                Thread.Sleep(100); // let the clipboard data commit before pasting
+                Send(new List<INPUT> { KeyDown(VK_CONTROL), KeyDown(VK_V), KeyUp(VK_V), KeyUp(VK_CONTROL) });
             }
-            catch { }
+            catch
+            {
+                // Clipboard was locked by another process; skip this expansion
+                // rather than crash.
+            }
         });
         t.SetApartmentState(ApartmentState.STA); // Clipboard requires STA
         t.Start();
-        pasteSent.Wait(3000);
+        t.Join(3000);
         Thread.Sleep(150); // let the paste land before allowing the next expansion
     }
 
