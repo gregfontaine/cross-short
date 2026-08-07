@@ -1,5 +1,18 @@
 {
-  ".intro": "Hi, my name is Gregory Fontaine. I am the CEO of Agorax. Nice to meet you!",
-  ".mail": "gregoryfontaine.free@gmail.com",
-  ".sig": "Best regards,\nGregory Fontaine\nCEO, Agorax"
+  ".address": "2-chōme-5-7 Kaga, Itabashi City, Tokyo 173-0003 173-0003東京都板橋区加賀二丁目５番７号",
+  ".gmail": "gregoryfontaine.free@gmail.com",
+  ".hotmail": "gregoryfontaine@hotmail.fr",
+  ".agorax": "gregory.fontaine@agorax.jp",
+  ".calendly": "https://calendly.com/gregory-fontaine-agorax/1x1",
+  ".macros": "Provide macros, fibers and calories in the below meal / food list. Table format, columns in this order: Calories, Proteins, Fats, Carbs, Fibers. Add row add the end with totals.",
+  ".email": "【Placeholder】様、
+
+
+アゴラックスのグレゴリです。
+【Placeholder】
+どうぞよろしくお願いいたします。
+-----------
+Fontaine Gregory (フォンテーヌ　グレゴリ)
+CEO at Agorax （合同会社アゴラックス）
+www.agorax.jp ・ www.miraiacademy.co.jp ・ gregory.fontaine@agorax.jp"
 }
