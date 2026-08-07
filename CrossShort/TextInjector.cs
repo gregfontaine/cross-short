@@ -17,19 +17,7 @@ public static class TextInjector
     private const uint KEYEVENTF_UNICODE = 0x0004;
     private const int INPUT_KEYBOARD = 1;
 
-    private static int _busy;
-
     public static void ReplaceText(int backspaces, string text)
-    {
-        // Ignore triggers that fire while a previous expansion is still being
-        // injected — overlapping backspaces/pastes garble both.
-        if (Interlocked.Exchange(ref _busy, 1) == 1)
-            return;
-        try { ReplaceTextCore(backspaces, text); }
-        finally { Interlocked.Exchange(ref _busy, 0); }
-    }
-
-    private static void ReplaceTextCore(int backspaces, string text)
     {
         // Pace the backspaces out one by one: slow input pipelines (WinUI
         // Notepad) coalesce rapid bursts of identical key events and drop some.
@@ -50,28 +38,29 @@ public static class TextInjector
 
     private static void PasteViaClipboard(string text)
     {
-        // The snippet deliberately stays in the clipboard afterwards: restoring
-        // the previous clipboard content races with the target app reading it
-        // (there is no reliable "app has pasted" signal), which made slow apps
-        // paste stale content.
         var t = new Thread(() =>
         {
+            string? saved = null;
+            try { if (Clipboard.ContainsText()) saved = Clipboard.GetText(); }
+            catch { }
+
+            Clipboard.SetText(text);
+
+            var inputs = new List<INPUT> { KeyDown(VK_CONTROL), KeyDown(VK_V), KeyUp(VK_V), KeyUp(VK_CONTROL) };
+            Send(inputs);
+
+            // Give the target app time to read the clipboard before restoring it.
+            Thread.Sleep(400);
             try
             {
-                Clipboard.SetText(text);
-                Thread.Sleep(100); // let the clipboard data commit before pasting
-                Send(new List<INPUT> { KeyDown(VK_CONTROL), KeyDown(VK_V), KeyUp(VK_V), KeyUp(VK_CONTROL) });
+                if (saved != null) Clipboard.SetText(saved);
+                else Clipboard.Clear();
             }
-            catch
-            {
-                // Clipboard was locked by another process; skip this expansion
-                // rather than crash.
-            }
+            catch { }
         });
         t.SetApartmentState(ApartmentState.STA); // Clipboard requires STA
         t.Start();
         t.Join(3000);
-        Thread.Sleep(150); // let the paste land before allowing the next expansion
     }
 
     private static void Send(List<INPUT> inputs)
