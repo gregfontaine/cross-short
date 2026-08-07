@@ -17,7 +17,19 @@ public static class TextInjector
     private const uint KEYEVENTF_UNICODE = 0x0004;
     private const int INPUT_KEYBOARD = 1;
 
+    private static int _busy;
+
     public static void ReplaceText(int backspaces, string text)
+    {
+        // Ignore triggers that fire while a previous expansion is still being
+        // injected — overlapping backspaces/pastes garble both.
+        if (Interlocked.Exchange(ref _busy, 1) == 1)
+            return;
+        try { ReplaceTextCore(backspaces, text); }
+        finally { Interlocked.Exchange(ref _busy, 0); }
+    }
+
+    private static void ReplaceTextCore(int backspaces, string text)
     {
         // Pace the backspaces out one by one: slow input pipelines (WinUI
         // Notepad) coalesce rapid bursts of identical key events and drop some.
@@ -38,6 +50,10 @@ public static class TextInjector
 
     private static void PasteViaClipboard(string text)
     {
+        // Signals once Ctrl+V has been sent, so the caller can return (and
+        // accept the next expansion) while the delayed clipboard restore
+        // continues in the background.
+        var pasteSent = new ManualResetEventSlim(false); // not disposed: the thread may Set() after we return
         var t = new Thread(() =>
         {
             string? saved = null;
@@ -48,19 +64,28 @@ public static class TextInjector
 
             var inputs = new List<INPUT> { KeyDown(VK_CONTROL), KeyDown(VK_V), KeyUp(VK_V), KeyUp(VK_CONTROL) };
             Send(inputs);
+            pasteSent.Set();
 
-            // Give the target app time to read the clipboard before restoring it.
-            Thread.Sleep(400);
+            // Give even slow apps ample time to read the clipboard before
+            // restoring it — restoring too early makes them paste the OLD
+            // clipboard content instead.
+            Thread.Sleep(1500);
             try
             {
-                if (saved != null) Clipboard.SetText(saved);
-                else Clipboard.Clear();
+                // Only restore if the clipboard still holds our pasted text;
+                // if the user copied something in the meantime, leave it alone.
+                if (Clipboard.ContainsText() && Clipboard.GetText() == text)
+                {
+                    if (saved != null) Clipboard.SetText(saved);
+                    else Clipboard.Clear();
+                }
             }
             catch { }
         });
         t.SetApartmentState(ApartmentState.STA); // Clipboard requires STA
         t.Start();
-        t.Join(3000);
+        pasteSent.Wait(3000);
+        Thread.Sleep(150); // let the paste land before allowing the next expansion
     }
 
     private static void Send(List<INPUT> inputs)
