@@ -19,17 +19,15 @@ public static class TextInjector
 
     public static void ReplaceText(int backspaces, string text)
     {
-        var inputs = new List<INPUT>();
+        // Pace the backspaces out one by one: slow input pipelines (WinUI
+        // Notepad) coalesce rapid bursts of identical key events and drop some.
         for (int i = 0; i < backspaces; i++)
         {
-            inputs.Add(KeyDown(VK_BACK));
-            inputs.Add(KeyUp(VK_BACK));
+            Send(new List<INPUT> { KeyDown(VK_BACK), KeyUp(VK_BACK) });
+            Thread.Sleep(20);
         }
-        Send(inputs);
-        inputs.Clear();
 
-        // Give slower apps (WinUI Notepad, Electron) time to process the
-        // backspaces before the replacement arrives.
+        // Let the last backspace settle before the replacement arrives.
         Thread.Sleep(100);
 
         // Always paste rather than type the replacement: rapid synthetic
