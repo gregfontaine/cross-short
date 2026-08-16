@@ -20,16 +20,31 @@ the full text you associated with it.
 
 The app reloads the file automatically whenever you save it.
 
-## Usage
+## Install on a new Windows PC (no .NET needed)
 
-Build and run:
+1. Install [Git for Windows](https://git-scm.com/download/win) if missing.
+2. Clone the repo:
+   ```
+   git clone https://github.com/gregfontaine/cross-short.git C:\Users\<you>\cross-short
+   ```
+3. Double-click `publish\CrossShort.exe`. A tray icon appears (bottom-right,
+   possibly behind the `^` overflow arrow).
+4. Right-click the icon → **Start with Windows**.
+
+Windows SmartScreen may warn on first launch (unsigned exe): click
+"More info" → "Run anyway".
+
+Snippets are read from `snippets.json` at the repo root. Use **Sync with
+GitHub** in the tray menu to push/pull snippet changes between PCs.
+
+## Build from source
 
 ```
-dotnet build CrossShort/CrossShort.csproj -c Release
+dotnet build CrossShort/CrossShort.csproj -c Release     # dev build
+dotnet publish CrossShort/CrossShort.csproj -c Release   # single exe → publish/
 ```
 
-Then run `CrossShort/bin/Release/net8.0-windows/CrossShort.exe`. A tray icon
-appears with:
+The tray menu offers:
 
 - **Pause expansion** — temporarily disable
 - **Edit snippets…** — open snippets.json in your editor

@@ -19,6 +19,7 @@ public static class TextInjector
 
     public static void ReplaceText(int backspaces, string text)
     {
+        DebugLog.Write($"ReplaceText start: {backspaces} backspaces, text len {text.Length}");
         // Pace the backspaces out one by one: slow input pipelines (WinUI
         // Notepad) coalesce rapid bursts of identical key events and drop some.
         for (int i = 0; i < backspaces; i++)
@@ -48,6 +49,7 @@ public static class TextInjector
 
             var inputs = new List<INPUT> { KeyDown(VK_CONTROL), KeyDown(VK_V), KeyUp(VK_V), KeyUp(VK_CONTROL) };
             Send(inputs);
+            DebugLog.Write("Ctrl+V sent");
 
             // Give the target app time to read the clipboard before restoring it.
             Thread.Sleep(400);

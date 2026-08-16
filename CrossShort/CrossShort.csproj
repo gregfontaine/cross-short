@@ -11,4 +11,15 @@
     <SelfContained>false</SelfContained>
   </PropertyGroup>
 
+  <!-- `dotnet publish -c Release` → single self-contained exe in /publish -->
+  <PropertyGroup Condition="'$(_IsPublishing)' == 'true'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <PublishDir>..\publish\</PublishDir>
+  </PropertyGroup>
+
 </Project>

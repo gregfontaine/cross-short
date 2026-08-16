@@ -18,7 +18,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         _engine = new ExpansionEngine(_store);
         _hook = new KeyboardHook();
 
-        _hook.CharTyped += c => { if (!_paused) _engine.OnChar(c); };
+        _hook.CharTyped += c => { DebugLog.Write($"char '{c}'"); if (!_paused) _engine.OnChar(c); };
         _hook.BackspacePressed += () => _engine.OnBackspace();
         _hook.BufferResetKey += () => _engine.Reset();
 
@@ -26,6 +26,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         // after a short delay so the shortcut's final keystroke lands first.
         _engine.ExpansionTriggered += (len, text) => Task.Run(() =>
         {
+            DebugLog.Write($"trigger: len {len}");
             Thread.Sleep(30);
             TextInjector.ReplaceText(len, text);
         });
